@@ -133,6 +133,7 @@ require (
 	google.golang.org/grpc v1.86.0-dev.0.20261027044109-d619b5d02089
 	google.golang.org/grpc/security/advancedtls v1.0.0
 	google.golang.org/protobuf v1.36.12
+	k8s.io/utils v0.0.0-20241210054802-24370beab758
 	modernc.org/sqlite v1.61.1
 )
 
