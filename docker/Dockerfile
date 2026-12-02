@@ -1,4 +1,4 @@
-FROM --platform=${BUILDPLATFORM} vdm-registry.cn-hangzhou.cr.aliyuncs.com/udm-dev/golang:1.26.9-trixie as builder
+FROM --platform=${BUILDPLATFORM} vdm-registry.cn-hangzhou.cr.aliyuncs.com/udm-dev/golang:1.27.4-trixie as builder
 ARG TARGETARCH
 ARG TARGETOS
 
