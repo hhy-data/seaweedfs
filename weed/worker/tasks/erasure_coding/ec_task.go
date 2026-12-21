@@ -21,7 +21,6 @@ import (
 	storagetypes "github.com/seaweedfs/seaweedfs/weed/storage/types"
 	"github.com/seaweedfs/seaweedfs/weed/storage/volume_info"
 	"github.com/seaweedfs/seaweedfs/weed/storage/volume_replica"
-	"github.com/seaweedfs/seaweedfs/weed/util"
 	"github.com/seaweedfs/seaweedfs/weed/wdclient"
 	"github.com/seaweedfs/seaweedfs/weed/worker/types"
 	"github.com/seaweedfs/seaweedfs/weed/worker/types/base"
@@ -419,16 +418,23 @@ func (t *ErasureCodingTask) syncAndSelectSourceReplica() error {
 // is not a volume URL. Safe to prefer after the idx gate: matching live sets
 // make every listed replica an equivalent source.
 func lateBindSourceToWorkerHost(current, workerAddress string, locs []wdclient.Location) string {
-	workerHost := util.HostKey(workerAddress)
+	workerHost := hostKey(workerAddress)
 	if workerHost == "" {
 		return current
 	}
 	for _, l := range locs {
-		if util.HostKey(l.Url) == workerHost {
+		if hostKey(l.Url) == workerHost {
 			return l.Url
 		}
 	}
 	return current
+}
+
+func hostKey(address string) string {
+	if i := strings.LastIndex(address, ":"); i > 0 {
+		return address[:i]
+	}
+	return address
 }
 
 // rollbackReadonly is a best-effort restore of every replica markReplicasReadonly
@@ -467,7 +473,7 @@ func (t *ErasureCodingTask) copyVolumeFilesToWorker(ctx context.Context, workDir
 	if err != nil {
 		return nil, fmt.Errorf("failed to read source volume file status: %w", err)
 	}
-	t.expireAtSec = fileStatus.GetExpireAtSec()
+	t.expireAtSec = fileStatus.GetVolumeInfo().GetExpireAtSec()
 	if t.expireAtSec == 0 {
 		// Volume servers that predate the top-level field still carry the
 		// expiry in the nested .vif once SaveVolumeInfo has stamped it.
