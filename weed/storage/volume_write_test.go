@@ -474,7 +474,7 @@ func TestDoWriteRequestRefusesReadOnlyBeforeAppend(t *testing.T) {
 	v.noWriteLock.Lock()
 	v.noWriteOrDelete = true
 	v.noWriteLock.Unlock()
-	_, _, isUnchanged, writeErr := v.doWriteRequest(n, true, false)
+	_, _, isUnchanged, writeErr := v.doWriteRequest(n, true)
 	v.dataFileAccessLock.Unlock()
 
 	if writeErr == nil {
