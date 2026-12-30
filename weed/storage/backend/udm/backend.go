@@ -123,7 +123,7 @@ func (s *BackendStorage) NewStorageFile(key string, tierInfo *volume_server_pb.V
 }
 
 func (s *BackendStorage) CopyFile(f *os.File, _ func(progressed int64, percentage float32) error, _ int) (key string, size int64, err error) {
-	superblock, size, err := moveFileToInternalCache(f.Name())
+	superblock, size, err := linkFileToInternalCache(f)
 	if err != nil {
 		glog.V(0).Infof("failed to copy file: %v", err)
 		return
@@ -269,7 +269,8 @@ func (f *backendStorageFile) Sync() error {
 	return nil
 }
 
-func moveFileToInternalCache(path string) (superBlock []byte, size int64, err error) {
+func linkFileToInternalCache(f *os.File) (superBlock []byte, size int64, err error) {
+	path := f.Name()
 	cacheFile := buildInternalCacheFilePath(path)
 	err = os.MkdirAll(filepath.Dir(cacheFile), 0777)
 	if err != nil {
@@ -277,29 +278,21 @@ func moveFileToInternalCache(path string) (superBlock []byte, size int64, err er
 		return nil, 0, err
 	}
 
+	if err = os.Link(path, cacheFile); err != nil && !os.IsExist(err) {
+		return nil, 0, fmt.Errorf("link %s to %s: %w", path, cacheFile, err)
+	}
 	fileInfo, err := os.Stat(cacheFile)
 	if err != nil {
-		if os.IsNotExist(err) {
-			err = os.Rename(path, cacheFile)
-			if err != nil {
-				glog.V(0).Infof("Failed to rename file from %s to %s, err: %s", path, cacheFile, err)
-				return nil, 0, err
-			}
-
-			fileInfo, err = os.Stat(cacheFile)
-			if err != nil {
-				glog.V(0).Infof("Can not stat file after rename %s", cacheFile)
-				return nil, 0, err
-			}
-
-			size = fileInfo.Size()
-		} else {
-			glog.V(0).Infof("Can not stat file %s", cacheFile)
-			return nil, 0, err
-		}
-	} else {
-		size = fileInfo.Size()
+		return nil, 0, fmt.Errorf("stat cache file %s: %w", cacheFile, err)
 	}
+	sourceInfo, err := f.Stat()
+	if err != nil {
+		return nil, 0, fmt.Errorf("stat source file %s: %w", path, err)
+	}
+	if !os.SameFile(sourceInfo, fileInfo) {
+		return nil, 0, fmt.Errorf("cache file %s is not the same file as %s", cacheFile, path)
+	}
+	size = fileInfo.Size()
 
 	superBlock, err = readSuperBlock(cacheFile)
 	if err != nil {
